@@ -2,12 +2,14 @@ package com.nandu.gcms.service.impl;
 
 import com.nandu.gcms.dto.request.CustomerRequest;
 import com.nandu.gcms.dto.response.CustomerResponse;
+import com.nandu.gcms.entity.Customer;
 import com.nandu.gcms.exception.DuplicateResourceException;
+import com.nandu.gcms.exception.ResourceNotFoundException;
+import com.nandu.gcms.mapper.CustomerMapper;
 import com.nandu.gcms.repository.CustomerRepository;
 import com.nandu.gcms.service.CustomerService;
 import org.springframework.stereotype.Service;
-import com.nandu.gcms.entity.Customer;
-import com.nandu.gcms.mapper.CustomerMapper;
+
 import java.util.List;
 
 @Service
@@ -21,9 +23,10 @@ public class CustomerServiceImpl implements CustomerService {
 
     @Override
     public CustomerResponse createCustomer(CustomerRequest request) {
+
         // Check duplicate mobile number
         if (customerRepository.existsByMobile(request.getMobile())) {
-            throw new RuntimeException("Mobile number already exists");
+            throw new DuplicateResourceException("Mobile number already exists");
         }
 
         // Convert Request DTO to Entity
@@ -40,7 +43,8 @@ public class CustomerServiceImpl implements CustomerService {
     public CustomerResponse getCustomerById(Long id) {
 
         Customer customer = customerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Customer not found"));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Customer not found"));
 
         return CustomerMapper.toResponse(customer);
     }
@@ -58,7 +62,8 @@ public class CustomerServiceImpl implements CustomerService {
     public CustomerResponse updateCustomer(Long id, CustomerRequest request) {
 
         Customer customer = customerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Customer not found"));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Customer not found"));
 
         customer.setCustomerName(request.getCustomerName());
         customer.setMobile(request.getMobile());
@@ -73,11 +78,11 @@ public class CustomerServiceImpl implements CustomerService {
     public void deactivateCustomer(Long id) {
 
         Customer customer = customerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Customer not found"));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Customer not found"));
 
         customer.setActive(false);
 
         customerRepository.save(customer);
     }
-
 }
