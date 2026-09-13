@@ -2,11 +2,18 @@ package com.nandu.gcms.dto.request;
 
 import com.nandu.gcms.enums.CylinderStatus;
 import com.nandu.gcms.enums.GasType;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 public class CylinderRequest {
 
+    @NotBlank
     private String cylinderNumber;
+
+    @NotNull
     private GasType gasType;
+
+    @NotNull
     private CylinderStatus status;
 
     public CylinderRequest() {

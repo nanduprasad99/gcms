@@ -15,6 +15,7 @@ public class CylinderMapper {
 
         cylinder.setCylinderNumber(request.getCylinderNumber());
         cylinder.setGasType(request.getGasType());
+        cylinder.setStatus(request.getStatus());   // <-- Missing ayye chance undi
 
         return cylinder;
     }

@@ -13,4 +13,7 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
     boolean existsByMobile(String mobile);
 
     List<Customer> findByActiveTrue();
+
+    long countByActiveTrue();
+    long countByActiveFalse();
 }

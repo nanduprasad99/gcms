@@ -65,6 +65,13 @@ public class CylinderServiceImpl implements CylinderService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Cylinder not found"));
 
+        // Check duplicate cylinder number
+        if (!cylinder.getCylinderNumber().equals(request.getCylinderNumber())
+                && cylinderRepository.existsByCylinderNumber(request.getCylinderNumber())) {
+
+            throw new DuplicateResourceException("Cylinder number already exists");
+        }
+
         cylinder.setCylinderNumber(request.getCylinderNumber());
         cylinder.setGasType(request.getGasType());
         cylinder.setStatus(request.getStatus());
