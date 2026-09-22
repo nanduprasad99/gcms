@@ -1,6 +1,7 @@
 package com.nandu.gcms.controller;
 
 import com.nandu.gcms.dto.request.CylinderRequest;
+import com.nandu.gcms.dto.response.CylinderLookupResponse;
 import com.nandu.gcms.dto.response.CylinderResponse;
 import com.nandu.gcms.payload.ApiResponse;
 import com.nandu.gcms.service.CylinderService;
@@ -95,5 +96,19 @@ public class CylinderController {
                         null
                 )
         );
+    }
+
+    @GetMapping("/lookup/{cylinderNumber}")
+    public ResponseEntity<ApiResponse<CylinderLookupResponse>> lookupCylinder(
+            @PathVariable String cylinderNumber) {
+
+        CylinderLookupResponse response =
+                cylinderService.lookupCylinder(cylinderNumber);
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        "Cylinder details fetched successfully.",
+                        response));
     }
 }

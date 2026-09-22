@@ -4,20 +4,24 @@ import com.nandu.gcms.enums.BookingStatus;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class BookingResponse {
 
     private Long id;
     private Long customerId;
     private String customerName;
-    private Long cylinderId;
-    private String cylinderNumber;
+    private Long driverId;
+    private String driverName;
+    private List<BookingItemResponse> items;
+    private List<BookingCylinderResponse> cylinders;
     private LocalDateTime bookingDate;
     private LocalDate deliveryDate;
     private BookingStatus status;
     private boolean active;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
 
     public BookingResponse() {
     }
@@ -46,20 +50,12 @@ public class BookingResponse {
         this.customerName = customerName;
     }
 
-    public Long getCylinderId() {
-        return cylinderId;
+    public List<BookingItemResponse> getItems() {
+        return items;
     }
 
-    public void setCylinderId(Long cylinderId) {
-        this.cylinderId = cylinderId;
-    }
-
-    public String getCylinderNumber() {
-        return cylinderNumber;
-    }
-
-    public void setCylinderNumber(String cylinderNumber) {
-        this.cylinderNumber = cylinderNumber;
+    public void setItems(List<BookingItemResponse> items) {
+        this.items = items;
     }
 
     public LocalDateTime getBookingDate() {
@@ -108,5 +104,29 @@ public class BookingResponse {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public Long getDriverId() {
+        return driverId;
+    }
+
+    public void setDriverId(Long driverId) {
+        this.driverId = driverId;
+    }
+
+    public String getDriverName() {
+        return driverName;
+    }
+
+    public void setDriverName(String driverName) {
+        this.driverName = driverName;
+    }
+
+    public List<BookingCylinderResponse> getCylinders() {
+        return cylinders;
+    }
+
+    public void setCylinders(List<BookingCylinderResponse> cylinders) {
+        this.cylinders = cylinders;
     }
 }

@@ -1,5 +1,6 @@
 package com.nandu.gcms.service;
 
+import com.nandu.gcms.dto.request.BookingCylinderRequest;
 import com.nandu.gcms.dto.request.BookingRequest;
 import com.nandu.gcms.dto.response.BookingResponse;
 
@@ -20,4 +21,10 @@ public interface BookingService {
     BookingResponse deliverBooking(Long id);
 
     BookingResponse returnCylinder(Long id);
+
+    BookingResponse assignDriver(Long bookingId, Long driverId);
+
+    BookingResponse addCylinderToBooking(
+            Long bookingId,
+            BookingCylinderRequest request);
 }

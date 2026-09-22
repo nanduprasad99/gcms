@@ -1,6 +1,7 @@
 package com.nandu.gcms.service;
 
 import com.nandu.gcms.dto.request.CylinderRequest;
+import com.nandu.gcms.dto.response.CylinderLookupResponse;
 import com.nandu.gcms.dto.response.CylinderResponse;
 
 import java.util.List;
@@ -17,4 +18,5 @@ public interface CylinderService {
 
     void deactivateCylinder(Long id);
 
+    CylinderLookupResponse lookupCylinder(String cylinderNumber);
 }

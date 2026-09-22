@@ -1,5 +1,6 @@
 package com.nandu.gcms.controller;
 
+import com.nandu.gcms.dto.request.BookingCylinderRequest;
 import com.nandu.gcms.dto.request.BookingRequest;
 import com.nandu.gcms.dto.response.BookingResponse;
 import com.nandu.gcms.payload.ApiResponse;
@@ -34,6 +35,23 @@ public class BookingController {
                         response
                 ),
                 HttpStatus.CREATED
+        );
+    }
+
+    @PostMapping("/{bookingId}/cylinders")
+    public ResponseEntity<ApiResponse<BookingResponse>> addCylinderToBooking(
+            @PathVariable Long bookingId,
+            @Valid @RequestBody BookingCylinderRequest request) {
+
+        BookingResponse response =
+                bookingService.addCylinderToBooking(bookingId, request);
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        "Cylinder added to booking successfully.",
+                        response
+                )
         );
     }
 
@@ -78,6 +96,23 @@ public class BookingController {
                 new ApiResponse<>(
                         true,
                         "Booking updated successfully.",
+                        response
+                )
+        );
+    }
+
+    @PutMapping("/{bookingId}/assign-driver/{driverId}")
+    public ResponseEntity<ApiResponse<BookingResponse>> assignDriver(
+            @PathVariable Long bookingId,
+            @PathVariable Long driverId) {
+
+        BookingResponse response =
+                bookingService.assignDriver(bookingId, driverId);
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        "Driver assigned successfully.",
                         response
                 )
         );

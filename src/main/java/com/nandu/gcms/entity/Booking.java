@@ -3,6 +3,8 @@ package com.nandu.gcms.entity;
 import com.nandu.gcms.enums.BookingStatus;
 import jakarta.persistence.*;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -14,13 +16,27 @@ public class Booking {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @OneToMany(
+            mappedBy = "booking",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<BookingCylinder> bookingCylinders = new ArrayList<>();
+
+    @OneToMany(
+            mappedBy = "booking",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true
+    )
+    private List<BookingItem> items = new ArrayList<>();
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "driver_id")
+    private Driver driver;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "customer_id", nullable = false)
     private Customer customer;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "cylinder_id", nullable = false)
-    private Cylinder cylinder;
 
     @Column(nullable = false)
     private LocalDateTime bookingDate;
@@ -70,13 +86,7 @@ public class Booking {
         this.customer = customer;
     }
 
-    public Cylinder getCylinder() {
-        return cylinder;
-    }
 
-    public void setCylinder(Cylinder cylinder) {
-        this.cylinder = cylinder;
-    }
 
     public LocalDateTime getBookingDate() {
         return bookingDate;
@@ -120,5 +130,30 @@ public class Booking {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public List<BookingItem> getItems() {
+        return items;
+    }
+
+    public void setItems(List<BookingItem> items) {
+        this.items = items;
+    }
+
+    public Driver getDriver() {
+        return driver;
+    }
+
+    public void setDriver(Driver driver) {
+        this.driver = driver;
+    }
+
+    public List<BookingCylinder> getBookingCylinders() {
+        return bookingCylinders;
+    }
+
+    public void setBookingCylinders(
+            List<BookingCylinder> bookingCylinders) {
+        this.bookingCylinders = bookingCylinders;
     }
 }

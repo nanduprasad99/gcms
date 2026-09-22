@@ -1,11 +1,16 @@
 package com.nandu.gcms.service.impl;
 
 import com.nandu.gcms.dto.request.CylinderRequest;
+import com.nandu.gcms.dto.response.CylinderLookupResponse;
 import com.nandu.gcms.dto.response.CylinderResponse;
+import com.nandu.gcms.entity.Booking;
+import com.nandu.gcms.entity.BookingCylinder;
 import com.nandu.gcms.entity.Cylinder;
+import com.nandu.gcms.enums.CylinderStatus;
 import com.nandu.gcms.exception.DuplicateResourceException;
 import com.nandu.gcms.exception.ResourceNotFoundException;
 import com.nandu.gcms.mapper.CylinderMapper;
+import com.nandu.gcms.repository.BookingCylinderRepository;
 import com.nandu.gcms.repository.CylinderRepository;
 import com.nandu.gcms.service.CylinderService;
 import org.springframework.stereotype.Service;
@@ -16,26 +21,31 @@ import java.util.List;
 public class CylinderServiceImpl implements CylinderService {
 
     private final CylinderRepository cylinderRepository;
+    private final BookingCylinderRepository bookingCylinderRepository;
 
-    public CylinderServiceImpl(CylinderRepository cylinderRepository) {
+    public CylinderServiceImpl(
+            CylinderRepository cylinderRepository,
+            BookingCylinderRepository bookingCylinderRepository) {
+
         this.cylinderRepository = cylinderRepository;
+        this.bookingCylinderRepository = bookingCylinderRepository;
     }
 
     @Override
     public CylinderResponse createCylinder(CylinderRequest request) {
 
-        // Check duplicate cylinder number
-        if (cylinderRepository.existsByCylinderNumber(request.getCylinderNumber())) {
-            throw new DuplicateResourceException("Cylinder number already exists");
+        if (cylinderRepository.existsByCylinderNumber(
+                request.getCylinderNumber())) {
+
+            throw new DuplicateResourceException(
+                    "Cylinder number already exists");
         }
 
-        // Convert DTO to Entity
         Cylinder cylinder = CylinderMapper.toEntity(request);
 
-        // Save
-        Cylinder savedCylinder = cylinderRepository.save(cylinder);
+        Cylinder savedCylinder =
+                cylinderRepository.save(cylinder);
 
-        // Return Response DTO
         return CylinderMapper.toResponse(savedCylinder);
     }
 
@@ -44,7 +54,8 @@ public class CylinderServiceImpl implements CylinderService {
 
         Cylinder cylinder = cylinderRepository.findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Cylinder not found"));
+                        new ResourceNotFoundException(
+                                "Cylinder not found"));
 
         return CylinderMapper.toResponse(cylinder);
     }
@@ -59,24 +70,35 @@ public class CylinderServiceImpl implements CylinderService {
     }
 
     @Override
-    public CylinderResponse updateCylinder(Long id, CylinderRequest request) {
+    public CylinderResponse updateCylinder(
+            Long id,
+            CylinderRequest request) {
 
         Cylinder cylinder = cylinderRepository.findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Cylinder not found"));
+                        new ResourceNotFoundException(
+                                "Cylinder not found"));
 
-        // Check duplicate cylinder number
-        if (!cylinder.getCylinderNumber().equals(request.getCylinderNumber())
-                && cylinderRepository.existsByCylinderNumber(request.getCylinderNumber())) {
+        if (!cylinder.getCylinderNumber()
+                .equals(request.getCylinderNumber())
+                && cylinderRepository.existsByCylinderNumber(
+                request.getCylinderNumber())) {
 
-            throw new DuplicateResourceException("Cylinder number already exists");
+            throw new DuplicateResourceException(
+                    "Cylinder number already exists");
         }
 
-        cylinder.setCylinderNumber(request.getCylinderNumber());
-        cylinder.setGasType(request.getGasType());
-        cylinder.setStatus(request.getStatus());
+        cylinder.setCylinderNumber(
+                request.getCylinderNumber());
 
-        Cylinder updatedCylinder = cylinderRepository.save(cylinder);
+        cylinder.setGasType(
+                request.getGasType());
+
+        cylinder.setStatus(
+                request.getStatus());
+
+        Cylinder updatedCylinder =
+                cylinderRepository.save(cylinder);
 
         return CylinderMapper.toResponse(updatedCylinder);
     }
@@ -86,10 +108,70 @@ public class CylinderServiceImpl implements CylinderService {
 
         Cylinder cylinder = cylinderRepository.findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Cylinder not found"));
+                        new ResourceNotFoundException(
+                                "Cylinder not found"));
 
         cylinder.setActive(false);
 
         cylinderRepository.save(cylinder);
+    }
+
+    @Override
+    public CylinderLookupResponse lookupCylinder(
+            String cylinderNumber) {
+
+        Cylinder cylinder = cylinderRepository
+                .findByCylinderNumber(cylinderNumber)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Cylinder not found"));
+
+        CylinderLookupResponse response =
+                new CylinderLookupResponse();
+
+        response.setCylinderId(cylinder.getId());
+        response.setCylinderNumber(
+                cylinder.getCylinderNumber());
+        response.setGasType(
+                cylinder.getGasType());
+        response.setStatus(
+                cylinder.getStatus());
+
+        if (cylinder.getStatus() == CylinderStatus.WITH_CUSTOMER) {
+
+            List<BookingCylinder> bookingCylinders =
+                    bookingCylinderRepository.findAll()
+                            .stream()
+                            .filter(bookingCylinder ->
+                                    bookingCylinder
+                                            .getCylinder()
+                                            .getId()
+                                            .equals(cylinder.getId()))
+                            .toList();
+
+            if (!bookingCylinders.isEmpty()) {
+
+                Booking booking =
+                        bookingCylinders
+                                .get(bookingCylinders.size() - 1)
+                                .getBooking();
+
+                if (booking != null
+                        && booking.getCustomer() != null) {
+
+                    response.setBookingId(
+                            booking.getId());
+
+                    response.setCustomerId(
+                            booking.getCustomer().getId());
+
+                    response.setCustomerName(
+                            booking.getCustomer()
+                                    .getCustomerName());
+                }
+            }
+        }
+
+        return response;
     }
 }

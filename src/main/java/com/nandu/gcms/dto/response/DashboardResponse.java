@@ -13,7 +13,9 @@ public class DashboardResponse {
     private long totalBookings;
     private long pendingBookings;
     private long deliveredBookings;
-    private long returnedCylinders;
+
+    private long pendingReturns;
+    private long approvedReturns;
 
     public DashboardResponse() {
     }
@@ -90,11 +92,19 @@ public class DashboardResponse {
         this.deliveredBookings = deliveredBookings;
     }
 
-    public long getReturnedCylinders() {
-        return returnedCylinders;
+    public long getPendingReturns() {
+        return pendingReturns;
     }
 
-    public void setReturnedCylinders(long returnedCylinders) {
-        this.returnedCylinders = returnedCylinders;
+    public void setPendingReturns(long pendingReturns) {
+        this.pendingReturns = pendingReturns;
+    }
+
+    public long getApprovedReturns() {
+        return approvedReturns;
+    }
+
+    public void setApprovedReturns(long approvedReturns) {
+        this.approvedReturns = approvedReturns;
     }
 }

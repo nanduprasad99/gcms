@@ -1,14 +1,19 @@
 package com.nandu.gcms.dto.request;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+
+import java.util.List;
 
 public class BookingRequest {
 
     @NotNull(message = "Customer ID is required")
     private Long customerId;
 
-    @NotNull(message = "Cylinder ID is required")
-    private Long cylinderId;
+    @NotEmpty(message = "At least one booking item is required")
+    @Valid
+    private List<BookingItemRequest> items;
 
     public BookingRequest() {
     }
@@ -21,11 +26,11 @@ public class BookingRequest {
         this.customerId = customerId;
     }
 
-    public Long getCylinderId() {
-        return cylinderId;
+    public List<BookingItemRequest> getItems() {
+        return items;
     }
 
-    public void setCylinderId(Long cylinderId) {
-        this.cylinderId = cylinderId;
+    public void setItems(List<BookingItemRequest> items) {
+        this.items = items;
     }
 }
