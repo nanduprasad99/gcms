@@ -14,8 +14,8 @@ public class Refill {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "driver_id", nullable = false)
-    private Driver driver;
+    @JoinColumn(name = "staff_id", nullable = false)
+    private User staff;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -46,12 +46,12 @@ public class Refill {
         return id;
     }
 
-    public Driver getDriver() {
-        return driver;
+    public User getStaff() {
+        return staff;
     }
 
-    public void setDriver(Driver driver) {
-        this.driver = driver;
+    public void setStaff(User staff) {
+        this.staff = staff;
     }
 
     public RefillStatus getStatus() {

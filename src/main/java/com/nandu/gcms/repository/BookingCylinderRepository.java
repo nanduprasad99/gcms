@@ -10,6 +10,8 @@ public interface BookingCylinderRepository
 
     List<BookingCylinder> findByBookingId(Long bookingId);
 
+    List<BookingCylinder> findByCylinderId(Long cylinderId);
+
     boolean existsByBookingIdAndCylinderId(
             Long bookingId,
             Long cylinderId);

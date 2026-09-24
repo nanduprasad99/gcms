@@ -12,12 +12,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 public class DataInitializer {
 
     @Bean
-    public CommandLineRunner createAdminUser(
+    public CommandLineRunner createUsers(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder) {
 
         return args -> {
 
+            // Create ADMIN
             if (!userRepository.existsByUsername("admin")) {
 
                 User admin = new User();
@@ -30,6 +31,21 @@ public class DataInitializer {
                 admin.setActive(true);
 
                 userRepository.save(admin);
+            }
+
+            // Create STAFF - Ravi
+            if (!userRepository.existsByUsername("ravi")) {
+
+                User staff = new User();
+
+                staff.setUsername("ravi");
+                staff.setPassword(
+                        passwordEncoder.encode("ravi123")
+                );
+                staff.setRole(Role.STAFF);
+                staff.setActive(true);
+
+                userRepository.save(staff);
             }
         };
     }

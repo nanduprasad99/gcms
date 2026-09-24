@@ -6,8 +6,12 @@ import com.nandu.gcms.entity.Refill;
 import com.nandu.gcms.entity.RefillCylinder;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class RefillMapper {
+
+    private RefillMapper() {
+    }
 
     public static RefillResponse toResponse(
             Refill refill,
@@ -17,10 +21,9 @@ public class RefillMapper {
 
         response.setId(refill.getId());
 
-        if (refill.getDriver() != null) {
-            response.setDriverId(refill.getDriver().getId());
-            response.setDriverName(
-                    refill.getDriver().getDriverName());
+        if (refill.getStaff() != null) {
+            response.setStaffId(refill.getStaff().getId());
+            response.setStaffName(refill.getStaff().getUsername());
         }
 
         response.setStatus(refill.getStatus());
@@ -29,30 +32,30 @@ public class RefillMapper {
 
         List<RefillCylinderResponse> cylinders =
                 refillCylinders.stream()
-                        .map(RefillMapper::toCylinderResponse)
-                        .toList();
+                        .map(refillCylinder -> {
+
+                            RefillCylinderResponse cylinderResponse =
+                                    new RefillCylinderResponse();
+
+                            cylinderResponse.setId(
+                                    refillCylinder.getId());
+
+                            cylinderResponse.setCylinderId(
+                                    refillCylinder.getCylinder().getId());
+
+                            cylinderResponse.setCylinderNumber(
+                                    refillCylinder.getCylinder()
+                                            .getCylinderNumber());
+
+                            cylinderResponse.setGasType(
+                                    refillCylinder.getCylinder()
+                                            .getGasType());
+
+                            return cylinderResponse;
+                        })
+                        .collect(Collectors.toList());
 
         response.setCylinders(cylinders);
-
-        return response;
-    }
-
-    private static RefillCylinderResponse toCylinderResponse(
-            RefillCylinder refillCylinder) {
-
-        RefillCylinderResponse response =
-                new RefillCylinderResponse();
-
-        response.setId(refillCylinder.getId());
-
-        response.setCylinderId(
-                refillCylinder.getCylinder().getId());
-
-        response.setCylinderNumber(
-                refillCylinder.getCylinder().getCylinderNumber());
-
-        response.setGasType(
-                refillCylinder.getCylinder().getGasType());
 
         return response;
     }

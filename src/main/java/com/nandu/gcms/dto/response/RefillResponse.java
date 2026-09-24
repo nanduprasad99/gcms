@@ -6,10 +6,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public class RefillResponse {
-
     private Long id;
-    private Long driverId;
-    private String driverName;
+    private Long staffId;
+    private String staffName;
     private RefillStatus status;
     private List<RefillCylinderResponse> cylinders;
     private LocalDateTime createdAt;
@@ -26,20 +25,20 @@ public class RefillResponse {
         this.id = id;
     }
 
-    public Long getDriverId() {
-        return driverId;
+    public Long getStaffId() {
+        return staffId;
     }
 
-    public void setDriverId(Long driverId) {
-        this.driverId = driverId;
+    public void setStaffId(Long staffId) {
+        this.staffId = staffId;
     }
 
-    public String getDriverName() {
-        return driverName;
+    public String getStaffName() {
+        return staffName;
     }
 
-    public void setDriverName(String driverName) {
-        this.driverName = driverName;
+    public void setStaffName(String staffName) {
+        this.staffName = staffName;
     }
 
     public RefillStatus getStatus() {

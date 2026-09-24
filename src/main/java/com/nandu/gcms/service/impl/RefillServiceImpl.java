@@ -3,18 +3,21 @@ package com.nandu.gcms.service.impl;
 import com.nandu.gcms.dto.request.RefillRequest;
 import com.nandu.gcms.dto.response.RefillResponse;
 import com.nandu.gcms.entity.Cylinder;
-import com.nandu.gcms.entity.Driver;
 import com.nandu.gcms.entity.Refill;
 import com.nandu.gcms.entity.RefillCylinder;
+import com.nandu.gcms.entity.User;
 import com.nandu.gcms.enums.CylinderStatus;
 import com.nandu.gcms.enums.RefillStatus;
+import com.nandu.gcms.enums.Role;
 import com.nandu.gcms.exception.ResourceNotFoundException;
 import com.nandu.gcms.mapper.RefillMapper;
 import com.nandu.gcms.repository.CylinderRepository;
-import com.nandu.gcms.repository.DriverRepository;
 import com.nandu.gcms.repository.RefillCylinderRepository;
 import com.nandu.gcms.repository.RefillRepository;
+import com.nandu.gcms.repository.UserRepository;
 import com.nandu.gcms.service.RefillService;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,34 +32,42 @@ public class RefillServiceImpl implements RefillService {
     private final RefillRepository refillRepository;
     private final RefillCylinderRepository refillCylinderRepository;
     private final CylinderRepository cylinderRepository;
-    private final DriverRepository driverRepository;
+    private final UserRepository userRepository;
 
     public RefillServiceImpl(
             RefillRepository refillRepository,
             RefillCylinderRepository refillCylinderRepository,
             CylinderRepository cylinderRepository,
-            DriverRepository driverRepository) {
+            UserRepository userRepository) {
 
         this.refillRepository = refillRepository;
         this.refillCylinderRepository = refillCylinderRepository;
         this.cylinderRepository = cylinderRepository;
-        this.driverRepository = driverRepository;
+        this.userRepository = userRepository;
     }
 
     @Override
     @Transactional
     public RefillResponse createRefill(RefillRequest request) {
 
-        Driver driver = driverRepository.findById(request.getDriverId())
+        User staff = userRepository.findById(request.getStaffId())
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Driver not found"));
+                        new ResourceNotFoundException(
+                                "Staff not found"));
 
-        if (!driver.getActive()) {
-            throw new IllegalStateException("Driver is inactive");
+        if (!staff.isActive()) {
+            throw new IllegalStateException(
+                    "Staff is inactive");
+        }
+
+        if (staff.getRole() != Role.STAFF) {
+            throw new IllegalStateException(
+                    "Selected user is not STAFF");
         }
 
         if (request.getCylinderNumbers() == null
                 || request.getCylinderNumbers().isEmpty()) {
+
             throw new IllegalStateException(
                     "At least one cylinder is required");
         }
@@ -72,27 +83,35 @@ public class RefillServiceImpl implements RefillService {
         }
 
         Refill refill = new Refill();
-        refill.setDriver(driver);
+
+        refill.setStaff(staff);
         refill.setStatus(RefillStatus.CREATED);
 
-        Refill savedRefill = refillRepository.save(refill);
+        Refill savedRefill =
+                refillRepository.save(refill);
 
-        List<RefillCylinder> refillCylinders = new ArrayList<>();
+        List<RefillCylinder> refillCylinders =
+                new ArrayList<>();
 
-        for (String cylinderNumber : request.getCylinderNumbers()) {
+        for (String cylinderNumber :
+                request.getCylinderNumbers()) {
 
             Cylinder cylinder = cylinderRepository
                     .findByCylinderNumber(cylinderNumber)
                     .orElseThrow(() ->
                             new ResourceNotFoundException(
-                                    "Cylinder not found: " + cylinderNumber));
+                                    "Cylinder not found: "
+                                            + cylinderNumber));
 
             if (!cylinder.isActive()) {
                 throw new IllegalStateException(
-                        "Cylinder is inactive: " + cylinderNumber);
+                        "Cylinder is inactive: "
+                                + cylinderNumber);
             }
 
-            if (cylinder.getStatus() != CylinderStatus.EMP_STOCK) {
+            if (cylinder.getStatus()
+                    != CylinderStatus.EMP_STOCK) {
+
                 throw new IllegalStateException(
                         "Cylinder is not in empty stock: "
                                 + cylinderNumber);
@@ -113,14 +132,17 @@ public class RefillServiceImpl implements RefillService {
                                 + cylinderNumber);
             }
 
-            RefillCylinder refillCylinder = new RefillCylinder();
+            RefillCylinder refillCylinder =
+                    new RefillCylinder();
+
             refillCylinder.setRefill(savedRefill);
             refillCylinder.setCylinder(cylinder);
 
             refillCylinders.add(refillCylinder);
         }
 
-        refillCylinderRepository.saveAll(refillCylinders);
+        refillCylinderRepository
+                .saveAll(refillCylinders);
 
         return RefillMapper.toResponse(
                 savedRefill,
@@ -130,52 +152,82 @@ public class RefillServiceImpl implements RefillService {
     @Override
     public List<RefillResponse> getAllRefills() {
 
-        return refillRepository.findAll()
-                .stream()
-                .map(refill -> RefillMapper.toResponse(
-                        refill,
-                        refillCylinderRepository
-                                .findByRefillId(refill.getId())))
+        User loggedInUser = getLoggedInUser();
+
+        List<Refill> refills;
+
+        if (loggedInUser.getRole() == Role.ADMIN) {
+
+            refills = refillRepository.findAll();
+
+        } else {
+
+            refills = refillRepository
+                    .findByStaffId(loggedInUser.getId());
+        }
+
+        return refills.stream()
+                .map(refill ->
+                        RefillMapper.toResponse(
+                                refill,
+                                refillCylinderRepository
+                                        .findByRefillId(
+                                                refill.getId())))
                 .toList();
     }
 
     @Override
-    public RefillResponse getRefillById(Long refillId) {
+    public RefillResponse getRefillById(
+            Long refillId) {
 
-        Refill refill = refillRepository.findById(refillId)
+        Refill refill = refillRepository
+                .findById(refillId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Refill not found"));
 
-        List<RefillCylinder> cylinders =
-                refillCylinderRepository.findByRefillId(refillId);
+        validateStaffOwnership(refill);
 
-        return RefillMapper.toResponse(refill, cylinders);
+        List<RefillCylinder> cylinders =
+                refillCylinderRepository
+                        .findByRefillId(refillId);
+
+        return RefillMapper.toResponse(
+                refill,
+                cylinders);
     }
 
     @Override
     @Transactional
-    public RefillResponse markLoadedForRefill(Long refillId) {
+    public RefillResponse markLoadedForRefill(
+            Long refillId) {
 
-        Refill refill = refillRepository.findById(refillId)
+        Refill refill = refillRepository
+                .findById(refillId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Refill not found"));
 
-        if (refill.getStatus() != RefillStatus.CREATED) {
+        validateStaffOwnership(refill);
+
+        if (refill.getStatus()
+                != RefillStatus.CREATED) {
+
             throw new IllegalStateException(
                     "Refill is not in CREATED status");
         }
 
         List<RefillCylinder> cylinders =
-                refillCylinderRepository.findByRefillId(refillId);
+                refillCylinderRepository
+                        .findByRefillId(refillId);
 
         if (cylinders.isEmpty()) {
             throw new IllegalStateException(
                     "No cylinders found in refill");
         }
 
-        refill.setStatus(RefillStatus.LOADED_FOR_REFILL);
+        refill.setStatus(
+                RefillStatus.LOADED_FOR_REFILL);
 
         Refill updatedRefill =
                 refillRepository.save(refill);
@@ -187,41 +239,55 @@ public class RefillServiceImpl implements RefillService {
 
     @Override
     @Transactional
-    public RefillResponse completeRefill(Long refillId) {
+    public RefillResponse completeRefill(
+            Long refillId) {
 
-        Refill refill = refillRepository.findById(refillId)
+        Refill refill = refillRepository
+                .findById(refillId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Refill not found"));
 
-        if (refill.getStatus() != RefillStatus.LOADED_FOR_REFILL) {
+        validateStaffOwnership(refill);
+
+        if (refill.getStatus()
+                != RefillStatus.LOADED_FOR_REFILL) {
+
             throw new IllegalStateException(
                     "Refill is not loaded for refill");
         }
 
         List<RefillCylinder> cylinders =
-                refillCylinderRepository.findByRefillId(refillId);
+                refillCylinderRepository
+                        .findByRefillId(refillId);
 
         if (cylinders.isEmpty()) {
             throw new IllegalStateException(
                     "No cylinders found in refill");
         }
 
-        for (RefillCylinder refillCylinder : cylinders) {
+        for (RefillCylinder refillCylinder :
+                cylinders) {
 
-            Cylinder cylinder = refillCylinder.getCylinder();
+            Cylinder cylinder =
+                    refillCylinder.getCylinder();
 
-            if (cylinder.getStatus() != CylinderStatus.EMP_STOCK) {
+            if (cylinder.getStatus()
+                    != CylinderStatus.EMP_STOCK) {
+
                 throw new IllegalStateException(
                         "Cylinder is not in empty stock: "
                                 + cylinder.getCylinderNumber());
             }
 
-            cylinder.setStatus(CylinderStatus.IN_STOCK);
+            cylinder.setStatus(
+                    CylinderStatus.IN_STOCK);
+
             cylinderRepository.save(cylinder);
         }
 
-        refill.setStatus(RefillStatus.COMPLETED);
+        refill.setStatus(
+                RefillStatus.COMPLETED);
 
         Refill updatedRefill =
                 refillRepository.save(refill);
@@ -229,5 +295,38 @@ public class RefillServiceImpl implements RefillService {
         return RefillMapper.toResponse(
                 updatedRefill,
                 cylinders);
+    }
+
+    private User getLoggedInUser() {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext()
+                        .getAuthentication();
+
+        String username = authentication.getName();
+
+        return userRepository
+                .findByUsername(username)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "User not found"));
+    }
+
+    private void validateStaffOwnership(
+            Refill refill) {
+
+        User loggedInUser = getLoggedInUser();
+
+        if (loggedInUser.getRole() == Role.STAFF) {
+
+            if (refill.getStaff() == null
+                    || !refill.getStaff()
+                    .getId()
+                    .equals(loggedInUser.getId())) {
+
+                throw new IllegalStateException(
+                        "You are not assigned to this refill");
+            }
+        }
     }
 }

@@ -7,21 +7,21 @@ import java.util.List;
 
 public class RefillRequest {
 
-    @NotNull(message = "Driver ID is required")
-    private Long driverId;
+    @NotNull(message = "Staff ID is required")
+    private Long staffId;
 
-    @NotEmpty(message = "At least one cylinder is required")
+    @NotEmpty(message = "At least one cylinder number is required")
     private List<String> cylinderNumbers;
 
     public RefillRequest() {
     }
 
-    public Long getDriverId() {
-        return driverId;
+    public Long getStaffId() {
+        return staffId;
     }
 
-    public void setDriverId(Long driverId) {
-        this.driverId = driverId;
+    public void setStaffId(Long staffId) {
+        this.staffId = staffId;
     }
 
     public List<String> getCylinderNumbers() {

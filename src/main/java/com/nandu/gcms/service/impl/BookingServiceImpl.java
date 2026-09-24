@@ -1,19 +1,30 @@
 package com.nandu.gcms.service.impl;
 
+import com.nandu.gcms.dto.request.BookingCylinderRequest;
 import com.nandu.gcms.dto.request.BookingRequest;
 import com.nandu.gcms.dto.response.BookingResponse;
-import com.nandu.gcms.entity.*;
+import com.nandu.gcms.entity.Booking;
+import com.nandu.gcms.entity.BookingCylinder;
+import com.nandu.gcms.entity.BookingItem;
+import com.nandu.gcms.entity.Cylinder;
+import com.nandu.gcms.entity.Customer;
+import com.nandu.gcms.entity.User;
 import com.nandu.gcms.enums.BookingStatus;
 import com.nandu.gcms.enums.CylinderStatus;
+import com.nandu.gcms.enums.Role;
 import com.nandu.gcms.exception.ResourceNotFoundException;
 import com.nandu.gcms.mapper.BookingMapper;
-import com.nandu.gcms.repository.*;
+import com.nandu.gcms.repository.BookingCylinderRepository;
+import com.nandu.gcms.repository.BookingRepository;
+import com.nandu.gcms.repository.CustomerRepository;
+import com.nandu.gcms.repository.CylinderRepository;
+import com.nandu.gcms.repository.UserRepository;
 import com.nandu.gcms.service.BookingService;
 import jakarta.transaction.Transactional;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
-import com.nandu.gcms.repository.DriverRepository;
-import com.nandu.gcms.dto.request.BookingCylinderRequest;
-import com.nandu.gcms.entity.BookingItem;
+
 import java.util.List;
 
 @Service
@@ -24,41 +35,40 @@ public class BookingServiceImpl implements BookingService {
     private final CustomerRepository customerRepository;
     private final CylinderRepository cylinderRepository;
     private final BookingCylinderRepository bookingCylinderRepository;
-    private final DriverRepository driverRepository;
+    private final UserRepository userRepository;
 
     public BookingServiceImpl(
             BookingRepository bookingRepository,
             CustomerRepository customerRepository,
             CylinderRepository cylinderRepository,
             BookingCylinderRepository bookingCylinderRepository,
-            DriverRepository driverRepository) {
+            UserRepository userRepository) {
 
         this.bookingRepository = bookingRepository;
         this.customerRepository = customerRepository;
         this.cylinderRepository = cylinderRepository;
         this.bookingCylinderRepository = bookingCylinderRepository;
-        this.driverRepository = driverRepository;
+        this.userRepository = userRepository;
     }
 
     @Override
     public BookingResponse createBooking(BookingRequest request) {
 
-        // Check if customer exists
-        Customer customer = customerRepository.findById(request.getCustomerId())
+        Customer customer = customerRepository
+                .findById(request.getCustomerId())
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Customer not found"));
+                        new ResourceNotFoundException(
+                                "Customer not found"));
 
-        // Check if customer is active
         if (!customer.getActive()) {
-            throw new IllegalStateException("Customer is inactive");
+            throw new IllegalStateException(
+                    "Customer is inactive");
         }
 
-        // Create booking
         Booking booking = new Booking();
         booking.setCustomer(customer);
         booking.setStatus(BookingStatus.PENDING);
 
-        // Add booking items
         List<BookingItem> items = request.getItems()
                 .stream()
                 .map(itemRequest -> {
@@ -75,8 +85,8 @@ public class BookingServiceImpl implements BookingService {
 
         booking.setItems(items);
 
-        // Save booking and booking items
-        Booking savedBooking = bookingRepository.save(booking);
+        Booking savedBooking =
+                bookingRepository.save(booking);
 
         return BookingMapper.toResponse(savedBooking);
     }
@@ -84,9 +94,25 @@ public class BookingServiceImpl implements BookingService {
     @Override
     public BookingResponse getBookingById(Long id) {
 
-        Booking booking = bookingRepository.findById(id)
+        Booking booking = bookingRepository
+                .findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Booking not found"));
+                        new ResourceNotFoundException(
+                                "Booking not found"));
+
+        User loggedInUser = getLoggedInUser();
+
+        if (loggedInUser.getRole() == Role.STAFF) {
+
+            if (booking.getStaff() == null
+                    || !booking.getStaff()
+                    .getId()
+                    .equals(loggedInUser.getId())) {
+
+                throw new IllegalStateException(
+                        "You are not assigned to this booking");
+            }
+        }
 
         return BookingMapper.toResponse(booking);
     }
@@ -94,35 +120,51 @@ public class BookingServiceImpl implements BookingService {
     @Override
     public List<BookingResponse> getAllBookings() {
 
-        return bookingRepository.findAll()
-                .stream()
+        User loggedInUser = getLoggedInUser();
+
+        List<Booking> bookings;
+
+        if (loggedInUser.getRole() == Role.ADMIN) {
+
+            bookings = bookingRepository.findAll();
+
+        } else {
+
+            bookings = bookingRepository
+                    .findByStaffId(loggedInUser.getId());
+        }
+
+        return bookings.stream()
                 .map(BookingMapper::toResponse)
                 .toList();
     }
 
     @Override
-    public BookingResponse updateBooking(Long id, BookingRequest request) {
+    public BookingResponse updateBooking(
+            Long id,
+            BookingRequest request) {
 
-        Booking booking = bookingRepository.findById(id)
+        Booking booking = bookingRepository
+                .findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Booking not found"));
+                        new ResourceNotFoundException(
+                                "Booking not found"));
 
-        Customer customer = customerRepository.findById(request.getCustomerId())
+        Customer customer = customerRepository
+                .findById(request.getCustomerId())
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Customer not found"));
+                        new ResourceNotFoundException(
+                                "Customer not found"));
 
-        // Check if customer is active
         if (!customer.getActive()) {
-            throw new IllegalStateException("Customer is inactive");
+            throw new IllegalStateException(
+                    "Customer is inactive");
         }
 
-        // Update customer
         booking.setCustomer(customer);
 
-        // Remove old booking items
         booking.getItems().clear();
 
-        // Add updated booking items
         request.getItems().forEach(itemRequest -> {
 
             BookingItem item = new BookingItem();
@@ -134,39 +176,55 @@ public class BookingServiceImpl implements BookingService {
             booking.getItems().add(item);
         });
 
-        Booking updatedBooking = bookingRepository.save(booking);
+        Booking updatedBooking =
+                bookingRepository.save(booking);
 
         return BookingMapper.toResponse(updatedBooking);
     }
 
     @Override
-    public BookingResponse assignDriver(Long bookingId, Long driverId) {
+    public BookingResponse assignStaff(
+            Long bookingId,
+            Long staffId) {
 
-        Booking booking = bookingRepository.findById(bookingId)
+        Booking booking = bookingRepository
+                .findById(bookingId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Booking not found"));
+                        new ResourceNotFoundException(
+                                "Booking not found"));
 
-        Driver driver = driverRepository.findById(driverId)
+        User staff = userRepository
+                .findById(staffId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Driver not found"));
+                        new ResourceNotFoundException(
+                                "Staff not found"));
 
         if (!booking.isActive()) {
-            throw new IllegalStateException("Booking is inactive");
+            throw new IllegalStateException(
+                    "Booking is inactive");
         }
 
         if (booking.getStatus() != BookingStatus.PENDING
                 && booking.getStatus() != BookingStatus.CONFIRMED) {
+
             throw new IllegalStateException(
-                    "Driver cannot be assigned in current booking status");
+                    "Staff cannot be assigned in current booking status");
         }
 
-        if (!driver.getActive()) {
-            throw new IllegalStateException("Driver is inactive");
+        if (!staff.isActive()) {
+            throw new IllegalStateException(
+                    "Staff is inactive");
         }
 
-        booking.setDriver(driver);
+        if (staff.getRole() != Role.STAFF) {
+            throw new IllegalStateException(
+                    "Selected user is not STAFF");
+        }
 
-        Booking updatedBooking = bookingRepository.save(booking);
+        booking.setStaff(staff);
+
+        Booking updatedBooking =
+                bookingRepository.save(booking);
 
         return BookingMapper.toResponse(updatedBooking);
     }
@@ -176,27 +234,34 @@ public class BookingServiceImpl implements BookingService {
             Long bookingId,
             BookingCylinderRequest request) {
 
-        Booking booking = bookingRepository.findById(bookingId)
+        Booking booking = bookingRepository
+                .findById(bookingId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Booking not found"));
+                        new ResourceNotFoundException(
+                                "Booking not found"));
+
+        validateStaffOwnership(booking);
 
         if (!booking.isActive()) {
-            throw new IllegalStateException("Booking is inactive");
+            throw new IllegalStateException(
+                    "Booking is inactive");
         }
 
-        if (booking.getDriver() == null) {
+        if (booking.getStaff() == null) {
             throw new IllegalStateException(
-                    "Driver must be assigned before loading cylinders");
+                    "Staff must be assigned before loading cylinders");
         }
 
         if (booking.getStatus() != BookingStatus.PENDING
                 && booking.getStatus() != BookingStatus.CONFIRMED) {
+
             throw new IllegalStateException(
                     "Cylinders cannot be loaded in current booking status");
         }
 
         Cylinder cylinder = cylinderRepository
-                .findByCylinderNumber(request.getCylinderNumber())
+                .findByCylinderNumber(
+                        request.getCylinderNumber())
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "Cylinder not found"));
@@ -222,17 +287,20 @@ public class BookingServiceImpl implements BookingService {
                     "Cylinder is already added to this booking");
         }
 
-        BookingItem matchingItem = booking.getItems()
-                .stream()
-                .filter(item ->
-                        item.getGasType() == cylinder.getGasType())
-                .findFirst()
-                .orElseThrow(() ->
-                        new IllegalStateException(
-                                "Cylinder gas type is not required for this booking"));
+        BookingItem matchingItem =
+                booking.getItems()
+                        .stream()
+                        .filter(item ->
+                                item.getGasType()
+                                        == cylinder.getGasType())
+                        .findFirst()
+                        .orElseThrow(() ->
+                                new IllegalStateException(
+                                        "Cylinder gas type is not required for this booking"));
 
         long loadedQuantity =
-                bookingCylinderRepository.findByBookingId(bookingId)
+                bookingCylinderRepository
+                        .findByBookingId(bookingId)
                         .stream()
                         .map(BookingCylinder::getCylinder)
                         .filter(loadedCylinder ->
@@ -246,7 +314,8 @@ public class BookingServiceImpl implements BookingService {
                             + matchingItem.getGasType());
         }
 
-        BookingCylinder bookingCylinder = new BookingCylinder();
+        BookingCylinder bookingCylinder =
+                new BookingCylinder();
 
         bookingCylinder.setBooking(booking);
         bookingCylinder.setCylinder(cylinder);
@@ -262,9 +331,11 @@ public class BookingServiceImpl implements BookingService {
     @Override
     public void deactivateBooking(Long id) {
 
-        Booking booking = bookingRepository.findById(id)
+        Booking booking = bookingRepository
+                .findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Booking not found"));
+                        new ResourceNotFoundException(
+                                "Booking not found"));
 
         booking.setActive(false);
 
@@ -274,44 +345,51 @@ public class BookingServiceImpl implements BookingService {
     @Override
     public BookingResponse deliverBooking(Long id) {
 
-        Booking booking = bookingRepository.findById(id)
+        Booking booking = bookingRepository
+                .findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Booking not found"));
+                        new ResourceNotFoundException(
+                                "Booking not found"));
+
+        validateStaffOwnership(booking);
 
         if (!booking.isActive()) {
-            throw new IllegalStateException("Booking is inactive");
-        }
-
-        if (booking.getDriver() == null) {
             throw new IllegalStateException(
-                    "Driver is not assigned to this booking");
+                    "Booking is inactive");
         }
 
-        if (booking.getStatus() != BookingStatus.PENDING
-                && booking.getStatus() != BookingStatus.CONFIRMED) {
+        if (booking.getStaff() == null) {
+            throw new IllegalStateException(
+                    "Staff is not assigned to this booking");
+        }
 
+        if (booking.getStatus() != BookingStatus.LOADED) {
             throw new IllegalStateException(
                     "Booking cannot be delivered in current status");
         }
 
         List<BookingCylinder> bookingCylinders =
-                bookingCylinderRepository.findByBookingId(id);
+                bookingCylinderRepository
+                        .findByBookingId(id);
 
         if (bookingCylinders.isEmpty()) {
             throw new IllegalStateException(
                     "No cylinders are assigned to this booking");
         }
 
-        // Check that all required quantities are completely loaded
         for (BookingItem item : booking.getItems()) {
 
-            long loadedQuantity = bookingCylinders.stream()
-                    .filter(bookingCylinder ->
-                            bookingCylinder.getCylinder()
-                                    .getGasType() == item.getGasType())
-                    .count();
+            long loadedQuantity =
+                    bookingCylinders.stream()
+                            .filter(bookingCylinder ->
+                                    bookingCylinder
+                                            .getCylinder()
+                                            .getGasType()
+                                            == item.getGasType())
+                            .count();
 
             if (loadedQuantity != item.getQuantity()) {
+
                 throw new IllegalStateException(
                         item.getGasType()
                                 + " requirement not completely loaded. Required: "
@@ -321,12 +399,15 @@ public class BookingServiceImpl implements BookingService {
             }
         }
 
-        // Check every loaded cylinder
-        for (BookingCylinder bookingCylinder : bookingCylinders) {
+        for (BookingCylinder bookingCylinder :
+                bookingCylinders) {
 
-            Cylinder cylinder = bookingCylinder.getCylinder();
+            Cylinder cylinder =
+                    bookingCylinder.getCylinder();
 
-            if (cylinder.getStatus() != CylinderStatus.ASSIGNED) {
+            if (cylinder.getStatus()
+                    != CylinderStatus.ASSIGNED) {
+
                 throw new IllegalStateException(
                         "Cylinder "
                                 + cylinder.getCylinderNumber()
@@ -334,20 +415,26 @@ public class BookingServiceImpl implements BookingService {
             }
         }
 
-        // Move all loaded cylinders to customer
-        for (BookingCylinder bookingCylinder : bookingCylinders) {
+        for (BookingCylinder bookingCylinder :
+                bookingCylinders) {
 
-            Cylinder cylinder = bookingCylinder.getCylinder();
+            Cylinder cylinder =
+                    bookingCylinder.getCylinder();
 
-            cylinder.setStatus(CylinderStatus.WITH_CUSTOMER);
+            cylinder.setStatus(
+                    CylinderStatus.WITH_CUSTOMER);
 
             cylinderRepository.save(cylinder);
         }
 
-        booking.setStatus(BookingStatus.DELIVERED);
-        booking.setDeliveryDate(java.time.LocalDate.now());
+        booking.setStatus(
+                BookingStatus.DELIVERED);
 
-        Booking updatedBooking = bookingRepository.save(booking);
+        booking.setDeliveryDate(
+                java.time.LocalDate.now());
+
+        Booking updatedBooking =
+                bookingRepository.save(booking);
 
         return BookingMapper.toResponse(updatedBooking);
     }
@@ -355,55 +442,184 @@ public class BookingServiceImpl implements BookingService {
     @Override
     public BookingResponse returnCylinder(Long id) {
 
-        Booking booking = bookingRepository.findById(id)
+        Booking booking = bookingRepository
+                .findById(id)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("Booking not found"));
+                        new ResourceNotFoundException(
+                                "Booking not found"));
+
+        validateStaffOwnership(booking);
 
         if (!booking.isActive()) {
-            throw new IllegalStateException("Booking is inactive");
+            throw new IllegalStateException(
+                    "Booking is inactive");
         }
 
-        if (booking.getStatus() != BookingStatus.DELIVERED) {
+        if (booking.getStatus()
+                != BookingStatus.DELIVERED) {
+
             throw new IllegalStateException(
                     "Cylinders cannot be returned before delivery");
         }
 
-        // Get all actual cylinders assigned to this booking
         List<BookingCylinder> bookingCylinders =
-                bookingCylinderRepository.findByBookingId(id);
+                bookingCylinderRepository
+                        .findByBookingId(id);
 
         if (bookingCylinders.isEmpty()) {
             throw new IllegalStateException(
                     "No cylinders are assigned to this booking");
         }
 
-        // Check all cylinders before changing any status
-        for (BookingCylinder bookingCylinder : bookingCylinders) {
+        for (BookingCylinder bookingCylinder :
+                bookingCylinders) {
 
-            Cylinder cylinder = bookingCylinder.getCylinder();
+            Cylinder cylinder =
+                    bookingCylinder.getCylinder();
 
-            if (cylinder.getStatus() != CylinderStatus.WITH_CUSTOMER) {
+            if (cylinder.getStatus()
+                    != CylinderStatus.WITH_CUSTOMER) {
+
                 throw new IllegalStateException(
-                        "Cylinder " + cylinder.getCylinderNumber()
+                        "Cylinder "
+                                + cylinder.getCylinderNumber()
                                 + " is not currently with customer");
             }
         }
 
-        // Return all cylinders to stock
-        for (BookingCylinder bookingCylinder : bookingCylinders) {
+        for (BookingCylinder bookingCylinder :
+                bookingCylinders) {
 
-            Cylinder cylinder = bookingCylinder.getCylinder();
+            Cylinder cylinder =
+                    bookingCylinder.getCylinder();
 
-            cylinder.setStatus(CylinderStatus.IN_STOCK);
+            cylinder.setStatus(
+                    CylinderStatus.IN_STOCK);
 
             cylinderRepository.save(cylinder);
         }
 
-        // Close the booking
         booking.setActive(false);
 
-        Booking updatedBooking = bookingRepository.save(booking);
+        Booking updatedBooking =
+                bookingRepository.save(booking);
 
         return BookingMapper.toResponse(updatedBooking);
+    }
+
+    @Override
+    public BookingResponse markLoaded(
+            Long bookingId) {
+
+        Booking booking = bookingRepository
+                .findById(bookingId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Booking not found"));
+
+        validateStaffOwnership(booking);
+
+        if (!booking.isActive()) {
+            throw new IllegalStateException(
+                    "Booking is inactive");
+        }
+
+        if (booking.getStaff() == null) {
+            throw new IllegalStateException(
+                    "Staff is not assigned to this booking");
+        }
+
+        if (booking.getStatus() != BookingStatus.PENDING
+                && booking.getStatus() != BookingStatus.CONFIRMED) {
+
+            throw new IllegalStateException(
+                    "Booking cannot be marked as loaded in current status");
+        }
+
+        List<BookingCylinder> bookingCylinders =
+                bookingCylinderRepository
+                        .findByBookingId(bookingId);
+
+        if (bookingCylinders.isEmpty()) {
+            throw new IllegalStateException(
+                    "No cylinders are loaded for this booking");
+        }
+
+        for (BookingItem item : booking.getItems()) {
+
+            long loadedQuantity =
+                    bookingCylinders.stream()
+                            .filter(bc ->
+                                    bc.getCylinder()
+                                            .getGasType()
+                                            == item.getGasType())
+                            .count();
+
+            if (loadedQuantity != item.getQuantity()) {
+
+                throw new IllegalStateException(
+                        item.getGasType()
+                                + " requirement not completely loaded. Required: "
+                                + item.getQuantity()
+                                + ", Loaded: "
+                                + loadedQuantity);
+            }
+        }
+
+        for (BookingCylinder bookingCylinder :
+                bookingCylinders) {
+
+            Cylinder cylinder =
+                    bookingCylinder.getCylinder();
+
+            if (cylinder.getStatus()
+                    != CylinderStatus.ASSIGNED) {
+
+                throw new IllegalStateException(
+                        "Cylinder "
+                                + cylinder.getCylinderNumber()
+                                + " is not assigned to this booking");
+            }
+        }
+
+        booking.setStatus(
+                BookingStatus.LOADED);
+
+        Booking updatedBooking =
+                bookingRepository.save(booking);
+
+        return BookingMapper.toResponse(updatedBooking);
+    }
+
+    private User getLoggedInUser() {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext()
+                        .getAuthentication();
+
+        String username = authentication.getName();
+
+        return userRepository
+                .findByUsername(username)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "User not found"));
+    }
+
+    private void validateStaffOwnership(Booking booking) {
+
+        User loggedInUser = getLoggedInUser();
+
+        if (loggedInUser.getRole() == Role.STAFF) {
+
+            if (booking.getStaff() == null
+                    || !booking.getStaff()
+                    .getId()
+                    .equals(loggedInUser.getId())) {
+
+                throw new IllegalStateException(
+                        "You are not assigned to this booking");
+            }
+        }
     }
 }

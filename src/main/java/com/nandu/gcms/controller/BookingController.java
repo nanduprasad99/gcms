@@ -84,6 +84,20 @@ public class BookingController {
         );
     }
 
+    @PutMapping("/{bookingId}/loaded")
+    public ResponseEntity<ApiResponse<BookingResponse>> markLoaded(
+            @PathVariable Long bookingId) {
+
+        BookingResponse response =
+                bookingService.markLoaded(bookingId);
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        "Booking marked as loaded successfully.",
+                        response));
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<BookingResponse>> updateBooking(
             @PathVariable Long id,
@@ -101,18 +115,18 @@ public class BookingController {
         );
     }
 
-    @PutMapping("/{bookingId}/assign-driver/{driverId}")
-    public ResponseEntity<ApiResponse<BookingResponse>> assignDriver(
+    @PutMapping("/{bookingId}/assign-staff/{staffId}")
+    public ResponseEntity<ApiResponse<BookingResponse>> assignStaff(
             @PathVariable Long bookingId,
-            @PathVariable Long driverId) {
+            @PathVariable Long staffId) {
 
         BookingResponse response =
-                bookingService.assignDriver(bookingId, driverId);
+                bookingService.assignStaff(bookingId, staffId);
 
         return ResponseEntity.ok(
                 new ApiResponse<>(
                         true,
-                        "Driver assigned successfully.",
+                        "Staff assigned successfully.",
                         response
                 )
         );

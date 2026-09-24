@@ -30,8 +30,8 @@ public class Booking {
     )
     private List<BookingItem> items = new ArrayList<>();
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "driver_id")
-    private Driver driver;
+    @JoinColumn(name = "staff_id")
+    private User staff;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "customer_id", nullable = false)
@@ -140,12 +140,12 @@ public class Booking {
         this.items = items;
     }
 
-    public Driver getDriver() {
-        return driver;
+    public User getStaff() {
+        return staff;
     }
 
-    public void setDriver(Driver driver) {
-        this.driver = driver;
+    public void setStaff(User staff) {
+        this.staff = staff;
     }
 
     public List<BookingCylinder> getBookingCylinders() {

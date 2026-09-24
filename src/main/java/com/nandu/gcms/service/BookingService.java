@@ -22,9 +22,11 @@ public interface BookingService {
 
     BookingResponse returnCylinder(Long id);
 
-    BookingResponse assignDriver(Long bookingId, Long driverId);
+    BookingResponse assignStaff(Long bookingId, Long staffId);
 
     BookingResponse addCylinderToBooking(
             Long bookingId,
             BookingCylinderRequest request);
+
+    BookingResponse markLoaded(Long bookingId);
 }

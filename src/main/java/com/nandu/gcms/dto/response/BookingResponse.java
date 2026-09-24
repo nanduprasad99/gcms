@@ -11,17 +11,21 @@ public class BookingResponse {
     private Long id;
     private Long customerId;
     private String customerName;
-    private Long driverId;
-    private String driverName;
+
+    private Long staffId;
+    private String staffName;
+
     private List<BookingItemResponse> items;
     private List<BookingCylinderResponse> cylinders;
+
     private LocalDateTime bookingDate;
     private LocalDate deliveryDate;
+
     private BookingStatus status;
     private boolean active;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
-
 
     public BookingResponse() {
     }
@@ -50,6 +54,22 @@ public class BookingResponse {
         this.customerName = customerName;
     }
 
+    public Long getStaffId() {
+        return staffId;
+    }
+
+    public void setStaffId(Long staffId) {
+        this.staffId = staffId;
+    }
+
+    public String getStaffName() {
+        return staffName;
+    }
+
+    public void setStaffName(String staffName) {
+        this.staffName = staffName;
+    }
+
     public List<BookingItemResponse> getItems() {
         return items;
     }
@@ -58,11 +78,21 @@ public class BookingResponse {
         this.items = items;
     }
 
+    public List<BookingCylinderResponse> getCylinders() {
+        return cylinders;
+    }
+
+    public void setCylinders(
+            List<BookingCylinderResponse> cylinders) {
+        this.cylinders = cylinders;
+    }
+
     public LocalDateTime getBookingDate() {
         return bookingDate;
     }
 
-    public void setBookingDate(LocalDateTime bookingDate) {
+    public void setBookingDate(
+            LocalDateTime bookingDate) {
         this.bookingDate = bookingDate;
     }
 
@@ -70,7 +100,8 @@ public class BookingResponse {
         return deliveryDate;
     }
 
-    public void setDeliveryDate(LocalDate deliveryDate) {
+    public void setDeliveryDate(
+            LocalDate deliveryDate) {
         this.deliveryDate = deliveryDate;
     }
 
@@ -78,7 +109,8 @@ public class BookingResponse {
         return status;
     }
 
-    public void setStatus(BookingStatus status) {
+    public void setStatus(
+            BookingStatus status) {
         this.status = status;
     }
 
@@ -94,7 +126,8 @@ public class BookingResponse {
         return createdAt;
     }
 
-    public void setCreatedAt(LocalDateTime createdAt) {
+    public void setCreatedAt(
+            LocalDateTime createdAt) {
         this.createdAt = createdAt;
     }
 
@@ -102,31 +135,8 @@ public class BookingResponse {
         return updatedAt;
     }
 
-    public void setUpdatedAt(LocalDateTime updatedAt) {
+    public void setUpdatedAt(
+            LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
-    }
-
-    public Long getDriverId() {
-        return driverId;
-    }
-
-    public void setDriverId(Long driverId) {
-        this.driverId = driverId;
-    }
-
-    public String getDriverName() {
-        return driverName;
-    }
-
-    public void setDriverName(String driverName) {
-        this.driverName = driverName;
-    }
-
-    public List<BookingCylinderResponse> getCylinders() {
-        return cylinders;
-    }
-
-    public void setCylinders(List<BookingCylinderResponse> cylinders) {
-        this.cylinders = cylinders;
     }
 }

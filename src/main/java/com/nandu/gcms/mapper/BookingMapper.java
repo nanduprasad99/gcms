@@ -17,22 +17,30 @@ public class BookingMapper {
 
         response.setId(booking.getId());
 
-        response.setCustomerId(booking.getCustomer().getId());
+        response.setCustomerId(
+                booking.getCustomer().getId()
+        );
+
         response.setCustomerName(
                 booking.getCustomer().getCustomerName()
         );
 
-        if (booking.getDriver() != null) {
-            response.setDriverId(booking.getDriver().getId());
-            response.setDriverName(
-                    booking.getDriver().getDriverName()
+        if (booking.getStaff() != null) {
+
+            response.setStaffId(
+                    booking.getStaff().getId()
+            );
+
+            response.setStaffName(
+                    booking.getStaff().getUsername()
             );
         }
 
-        List<BookingItemResponse> items = booking.getItems()
-                .stream()
-                .map(BookingMapper::toItemResponse)
-                .toList();
+        List<BookingItemResponse> items =
+                booking.getItems()
+                        .stream()
+                        .map(BookingMapper::toItemResponse)
+                        .toList();
 
         response.setItems(items);
 
@@ -44,15 +52,29 @@ public class BookingMapper {
 
         response.setCylinders(cylinders);
 
-        response.setBookingDate(booking.getBookingDate());
-        response.setDeliveryDate(booking.getDeliveryDate());
+        response.setBookingDate(
+                booking.getBookingDate()
+        );
 
-        response.setStatus(booking.getStatus());
+        response.setDeliveryDate(
+                booking.getDeliveryDate()
+        );
 
-        response.setActive(booking.isActive());
+        response.setStatus(
+                booking.getStatus()
+        );
 
-        response.setCreatedAt(booking.getCreatedAt());
-        response.setUpdatedAt(booking.getUpdatedAt());
+        response.setActive(
+                booking.isActive()
+        );
+
+        response.setCreatedAt(
+                booking.getCreatedAt()
+        );
+
+        response.setUpdatedAt(
+                booking.getUpdatedAt()
+        );
 
         return response;
     }
@@ -64,8 +86,14 @@ public class BookingMapper {
                 new BookingItemResponse();
 
         response.setId(item.getId());
-        response.setGasType(item.getGasType());
-        response.setQuantity(item.getQuantity());
+
+        response.setGasType(
+                item.getGasType()
+        );
+
+        response.setQuantity(
+                item.getQuantity()
+        );
 
         return response;
     }
@@ -76,14 +104,20 @@ public class BookingMapper {
         BookingCylinderResponse response =
                 new BookingCylinderResponse();
 
-        response.setId(bookingCylinder.getId());
+        response.setId(
+                bookingCylinder.getId()
+        );
 
         response.setCylinderNumber(
-                bookingCylinder.getCylinder().getCylinderNumber()
+                bookingCylinder
+                        .getCylinder()
+                        .getCylinderNumber()
         );
 
         response.setGasType(
-                bookingCylinder.getCylinder().getGasType()
+                bookingCylinder
+                        .getCylinder()
+                        .getGasType()
         );
 
         return response;

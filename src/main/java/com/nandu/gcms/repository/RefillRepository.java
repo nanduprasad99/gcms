@@ -10,5 +10,5 @@ public interface RefillRepository extends JpaRepository<Refill, Long> {
 
     List<Refill> findByStatus(RefillStatus status);
 
-    List<Refill> findByDriverId(Long driverId);
+    List<Refill> findByStaffId(Long staffId);
 }
