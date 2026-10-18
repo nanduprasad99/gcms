@@ -61,6 +61,34 @@ public class RefillController {
                         response));
     }
 
+    @PutMapping("/{refillId}/approve")
+    public ResponseEntity<ApiResponse<RefillResponse>> approveRefill(
+            @PathVariable Long refillId) {
+
+        RefillResponse response =
+                refillService.approveRefill(refillId);
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        "Refill approved successfully.",
+                        response));
+    }
+
+    @PutMapping("/{refillId}/reject")
+    public ResponseEntity<ApiResponse<RefillResponse>> rejectRefill(
+            @PathVariable Long refillId) {
+
+        RefillResponse response =
+                refillService.rejectRefill(refillId);
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        "Refill rejected successfully.",
+                        response));
+    }
+
     @PutMapping("/{refillId}/load")
     public ResponseEntity<ApiResponse<RefillResponse>> markLoadedForRefill(
             @PathVariable Long refillId) {

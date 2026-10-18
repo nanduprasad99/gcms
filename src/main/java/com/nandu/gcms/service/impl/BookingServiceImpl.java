@@ -25,6 +25,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -51,6 +52,10 @@ public class BookingServiceImpl implements BookingService {
         this.userRepository = userRepository;
     }
 
+    // ============================================================
+    // CREATE BOOKING
+    // ============================================================
+
     @Override
     public BookingResponse createBooking(BookingRequest request) {
 
@@ -66,6 +71,7 @@ public class BookingServiceImpl implements BookingService {
         }
 
         Booking booking = new Booking();
+
         booking.setCustomer(customer);
         booking.setStatus(BookingStatus.PENDING);
 
@@ -90,6 +96,10 @@ public class BookingServiceImpl implements BookingService {
 
         return BookingMapper.toResponse(savedBooking);
     }
+
+    // ============================================================
+    // GET BOOKING BY ID
+    // ============================================================
 
     @Override
     public BookingResponse getBookingById(Long id) {
@@ -117,6 +127,10 @@ public class BookingServiceImpl implements BookingService {
         return BookingMapper.toResponse(booking);
     }
 
+    // ============================================================
+    // GET ALL BOOKINGS
+    // ============================================================
+
     @Override
     public List<BookingResponse> getAllBookings() {
 
@@ -138,6 +152,10 @@ public class BookingServiceImpl implements BookingService {
                 .map(BookingMapper::toResponse)
                 .toList();
     }
+
+    // ============================================================
+    // UPDATE BOOKING
+    // ============================================================
 
     @Override
     public BookingResponse updateBooking(
@@ -181,6 +199,10 @@ public class BookingServiceImpl implements BookingService {
 
         return BookingMapper.toResponse(updatedBooking);
     }
+
+    // ============================================================
+    // ASSIGN STAFF
+    // ============================================================
 
     @Override
     public BookingResponse assignStaff(
@@ -229,10 +251,18 @@ public class BookingServiceImpl implements BookingService {
         return BookingMapper.toResponse(updatedBooking);
     }
 
+    // ============================================================
+    // ADD CYLINDER TO BOOKING
+    // ============================================================
+
     @Override
     public BookingResponse addCylinderToBooking(
             Long bookingId,
             BookingCylinderRequest request) {
+
+        // --------------------------------------------------------
+        // 1. Find booking
+        // --------------------------------------------------------
 
         Booking booking = bookingRepository
                 .findById(bookingId)
@@ -240,7 +270,15 @@ public class BookingServiceImpl implements BookingService {
                         new ResourceNotFoundException(
                                 "Booking not found"));
 
+        // --------------------------------------------------------
+        // 2. Validate staff ownership
+        // --------------------------------------------------------
+
         validateStaffOwnership(booking);
+
+        // --------------------------------------------------------
+        // 3. Validate booking
+        // --------------------------------------------------------
 
         if (!booking.isActive()) {
             throw new IllegalStateException(
@@ -259,22 +297,65 @@ public class BookingServiceImpl implements BookingService {
                     "Cylinders cannot be loaded in current booking status");
         }
 
+        // --------------------------------------------------------
+        // 4. Validate cylinder number
+        // --------------------------------------------------------
+
+        if (request == null
+                || request.getCylinderNumber() == null
+                || request.getCylinderNumber().trim().isEmpty()) {
+
+            throw new IllegalStateException(
+                    "Cylinder number is required");
+        }
+
+        String cylinderNumber =
+                request.getCylinderNumber().trim();
+
+        // --------------------------------------------------------
+        // 5. Find cylinder
+        // --------------------------------------------------------
+
         Cylinder cylinder = cylinderRepository
-                .findByCylinderNumber(
-                        request.getCylinderNumber())
+                .findByCylinderNumber(cylinderNumber)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
-                                "Cylinder not found"));
+                                "Cylinder not found: "
+                                        + cylinderNumber));
+
+        // --------------------------------------------------------
+        // 6. Validate cylinder active
+        // --------------------------------------------------------
 
         if (!cylinder.isActive()) {
             throw new IllegalStateException(
                     "Cylinder is inactive");
         }
 
-        if (cylinder.getStatus() != CylinderStatus.IN_STOCK) {
+        // --------------------------------------------------------
+        // 7. Validate cylinder stock status
+        // --------------------------------------------------------
+
+        if (cylinder.getStatus() == null) {
             throw new IllegalStateException(
-                    "Cylinder is not available in stock");
+                    "Cylinder "
+                            + cylinder.getCylinderNumber()
+                            + " has no status");
         }
+
+        if (cylinder.getStatus() != CylinderStatus.IN_STOCK) {
+
+            throw new IllegalStateException(
+                    "Cylinder "
+                            + cylinder.getCylinderNumber()
+                            + " is not available in stock. "
+                            + "Current status: "
+                            + cylinder.getStatus());
+        }
+
+        // --------------------------------------------------------
+        // 8. Check duplicate cylinder
+        // --------------------------------------------------------
 
         boolean alreadyAdded =
                 bookingCylinderRepository
@@ -287,6 +368,10 @@ public class BookingServiceImpl implements BookingService {
                     "Cylinder is already added to this booking");
         }
 
+        // --------------------------------------------------------
+        // 9. Find matching gas requirement
+        // --------------------------------------------------------
+
         BookingItem matchingItem =
                 booking.getItems()
                         .stream()
@@ -296,7 +381,13 @@ public class BookingServiceImpl implements BookingService {
                         .findFirst()
                         .orElseThrow(() ->
                                 new IllegalStateException(
-                                        "Cylinder gas type is not required for this booking"));
+                                        "Cylinder gas type "
+                                                + cylinder.getGasType()
+                                                + " is not required for this booking"));
+
+        // --------------------------------------------------------
+        // 10. Count already loaded cylinders
+        // --------------------------------------------------------
 
         long loadedQuantity =
                 bookingCylinderRepository
@@ -308,11 +399,24 @@ public class BookingServiceImpl implements BookingService {
                                         == matchingItem.getGasType())
                         .count();
 
+        // --------------------------------------------------------
+        // 11. Check required quantity
+        // --------------------------------------------------------
+
         if (loadedQuantity >= matchingItem.getQuantity()) {
+
             throw new IllegalStateException(
                     "Required quantity already loaded for "
-                            + matchingItem.getGasType());
+                            + matchingItem.getGasType()
+                            + ". Required: "
+                            + matchingItem.getQuantity()
+                            + ", Loaded: "
+                            + loadedQuantity);
         }
+
+        // --------------------------------------------------------
+        // 12. Create booking-cylinder relation
+        // --------------------------------------------------------
 
         BookingCylinder bookingCylinder =
                 new BookingCylinder();
@@ -322,11 +426,26 @@ public class BookingServiceImpl implements BookingService {
 
         bookingCylinderRepository.save(bookingCylinder);
 
-        cylinder.setStatus(CylinderStatus.ASSIGNED);
+        // --------------------------------------------------------
+        // 13. Change cylinder status
+        // IN_STOCK -> ASSIGNED
+        // --------------------------------------------------------
+
+        cylinder.setStatus(
+                CylinderStatus.ASSIGNED);
+
         cylinderRepository.save(cylinder);
+
+        // --------------------------------------------------------
+        // 14. Return updated booking
+        // --------------------------------------------------------
 
         return BookingMapper.toResponse(booking);
     }
+
+    // ============================================================
+    // DEACTIVATE BOOKING
+    // ============================================================
 
     @Override
     public void deactivateBooking(Long id) {
@@ -341,6 +460,10 @@ public class BookingServiceImpl implements BookingService {
 
         bookingRepository.save(booking);
     }
+
+    // ============================================================
+    // DELIVER BOOKING
+    // ============================================================
 
     @Override
     public BookingResponse deliverBooking(Long id) {
@@ -377,6 +500,10 @@ public class BookingServiceImpl implements BookingService {
                     "No cylinders are assigned to this booking");
         }
 
+        // --------------------------------------------------------
+        // Validate every booking requirement
+        // --------------------------------------------------------
+
         for (BookingItem item : booking.getItems()) {
 
             long loadedQuantity =
@@ -392,12 +519,17 @@ public class BookingServiceImpl implements BookingService {
 
                 throw new IllegalStateException(
                         item.getGasType()
-                                + " requirement not completely loaded. Required: "
+                                + " requirement not completely loaded. "
+                                + "Required: "
                                 + item.getQuantity()
                                 + ", Loaded: "
                                 + loadedQuantity);
             }
         }
+
+        // --------------------------------------------------------
+        // Validate cylinder status
+        // --------------------------------------------------------
 
         for (BookingCylinder bookingCylinder :
                 bookingCylinders) {
@@ -415,6 +547,10 @@ public class BookingServiceImpl implements BookingService {
             }
         }
 
+        // --------------------------------------------------------
+        // ASSIGNED -> WITH_CUSTOMER
+        // --------------------------------------------------------
+
         for (BookingCylinder bookingCylinder :
                 bookingCylinders) {
 
@@ -427,17 +563,25 @@ public class BookingServiceImpl implements BookingService {
             cylinderRepository.save(cylinder);
         }
 
+        // --------------------------------------------------------
+        // Update booking
+        // --------------------------------------------------------
+
         booking.setStatus(
                 BookingStatus.DELIVERED);
 
         booking.setDeliveryDate(
-                java.time.LocalDate.now());
+                LocalDate.now());
 
         Booking updatedBooking =
                 bookingRepository.save(booking);
 
         return BookingMapper.toResponse(updatedBooking);
     }
+
+    // ============================================================
+    // RETURN CYLINDER
+    // ============================================================
 
     @Override
     public BookingResponse returnCylinder(Long id) {
@@ -471,6 +615,10 @@ public class BookingServiceImpl implements BookingService {
                     "No cylinders are assigned to this booking");
         }
 
+        // --------------------------------------------------------
+        // Validate cylinder status
+        // --------------------------------------------------------
+
         for (BookingCylinder bookingCylinder :
                 bookingCylinders) {
 
@@ -487,6 +635,10 @@ public class BookingServiceImpl implements BookingService {
             }
         }
 
+        // --------------------------------------------------------
+        // WITH_CUSTOMER -> IN_STOCK
+        // --------------------------------------------------------
+
         for (BookingCylinder bookingCylinder :
                 bookingCylinders) {
 
@@ -499,6 +651,10 @@ public class BookingServiceImpl implements BookingService {
             cylinderRepository.save(cylinder);
         }
 
+        // --------------------------------------------------------
+        // Close booking
+        // --------------------------------------------------------
+
         booking.setActive(false);
 
         Booking updatedBooking =
@@ -506,6 +662,10 @@ public class BookingServiceImpl implements BookingService {
 
         return BookingMapper.toResponse(updatedBooking);
     }
+
+    // ============================================================
+    // MARK BOOKING AS LOADED
+    // ============================================================
 
     @Override
     public BookingResponse markLoaded(
@@ -545,6 +705,10 @@ public class BookingServiceImpl implements BookingService {
                     "No cylinders are loaded for this booking");
         }
 
+        // --------------------------------------------------------
+        // Validate required quantities
+        // --------------------------------------------------------
+
         for (BookingItem item : booking.getItems()) {
 
             long loadedQuantity =
@@ -559,12 +723,17 @@ public class BookingServiceImpl implements BookingService {
 
                 throw new IllegalStateException(
                         item.getGasType()
-                                + " requirement not completely loaded. Required: "
+                                + " requirement not completely loaded. "
+                                + "Required: "
                                 + item.getQuantity()
                                 + ", Loaded: "
                                 + loadedQuantity);
             }
         }
+
+        // --------------------------------------------------------
+        // Validate assigned status
+        // --------------------------------------------------------
 
         for (BookingCylinder bookingCylinder :
                 bookingCylinders) {
@@ -582,6 +751,10 @@ public class BookingServiceImpl implements BookingService {
             }
         }
 
+        // --------------------------------------------------------
+        // Update booking status
+        // --------------------------------------------------------
+
         booking.setStatus(
                 BookingStatus.LOADED);
 
@@ -591,13 +764,19 @@ public class BookingServiceImpl implements BookingService {
         return BookingMapper.toResponse(updatedBooking);
     }
 
+    // ============================================================
+    // GET LOGGED-IN USER
+    // ============================================================
+
     private User getLoggedInUser() {
 
         Authentication authentication =
-                SecurityContextHolder.getContext()
+                SecurityContextHolder
+                        .getContext()
                         .getAuthentication();
 
-        String username = authentication.getName();
+        String username =
+                authentication.getName();
 
         return userRepository
                 .findByUsername(username)
@@ -606,9 +785,15 @@ public class BookingServiceImpl implements BookingService {
                                 "User not found"));
     }
 
-    private void validateStaffOwnership(Booking booking) {
+    // ============================================================
+    // VALIDATE STAFF OWNERSHIP
+    // ============================================================
 
-        User loggedInUser = getLoggedInUser();
+    private void validateStaffOwnership(
+            Booking booking) {
+
+        User loggedInUser =
+                getLoggedInUser();
 
         if (loggedInUser.getRole() == Role.STAFF) {
 

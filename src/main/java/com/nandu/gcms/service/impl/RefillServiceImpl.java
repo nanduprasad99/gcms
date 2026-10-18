@@ -50,10 +50,16 @@ public class RefillServiceImpl implements RefillService {
     @Transactional
     public RefillResponse createRefill(RefillRequest request) {
 
-        User staff = userRepository.findById(request.getStaffId())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException(
-                                "Staff not found"));
+        User staff = getLoggedInUser();
+
+        if (staff.getRole() != Role.STAFF) {
+            throw new IllegalStateException(
+                    "Only staff can create refill requests");
+        }
+
+        if (!staff.isActive()) {
+            throw new IllegalStateException("Staff is inactive");
+        }
 
         if (!staff.isActive()) {
             throw new IllegalStateException(
@@ -199,6 +205,66 @@ public class RefillServiceImpl implements RefillService {
 
     @Override
     @Transactional
+    public RefillResponse approveRefill(Long refillId) {
+
+        User loggedInUser = getLoggedInUser();
+
+        if (loggedInUser.getRole() != Role.ADMIN) {
+            throw new IllegalStateException(
+                    "Only admin can approve refill requests");
+        }
+
+        Refill refill = refillRepository.findById(refillId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Refill not found"));
+
+        if (refill.getStatus() != RefillStatus.CREATED) {
+            throw new IllegalStateException(
+                    "Only CREATED refill requests can be approved");
+        }
+
+        refill.setStatus(RefillStatus.APPROVED);
+
+        Refill updatedRefill = refillRepository.save(refill);
+
+        List<RefillCylinder> cylinders =
+                refillCylinderRepository.findByRefillId(refillId);
+
+        return RefillMapper.toResponse(updatedRefill, cylinders);
+    }
+
+    @Override
+    @Transactional
+    public RefillResponse rejectRefill(Long refillId) {
+
+        User loggedInUser = getLoggedInUser();
+
+        if (loggedInUser.getRole() != Role.ADMIN) {
+            throw new IllegalStateException(
+                    "Only admin can reject refill requests");
+        }
+
+        Refill refill = refillRepository.findById(refillId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Refill not found"));
+
+        if (refill.getStatus() != RefillStatus.CREATED) {
+            throw new IllegalStateException(
+                    "Only CREATED refill requests can be rejected");
+        }
+
+        refill.setStatus(RefillStatus.REJECTED);
+
+        Refill updatedRefill = refillRepository.save(refill);
+
+        List<RefillCylinder> cylinders =
+                refillCylinderRepository.findByRefillId(refillId);
+
+        return RefillMapper.toResponse(updatedRefill, cylinders);
+    }
+
+    @Override
+    @Transactional
     public RefillResponse markLoadedForRefill(
             Long refillId) {
 
@@ -210,11 +276,9 @@ public class RefillServiceImpl implements RefillService {
 
         validateStaffOwnership(refill);
 
-        if (refill.getStatus()
-                != RefillStatus.CREATED) {
-
+        if (refill.getStatus() != RefillStatus.APPROVED) {
             throw new IllegalStateException(
-                    "Refill is not in CREATED status");
+                    "Refill must be approved before loading");
         }
 
         List<RefillCylinder> cylinders =

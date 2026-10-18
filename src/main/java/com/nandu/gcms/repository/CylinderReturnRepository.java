@@ -1,3 +1,4 @@
+
 package com.nandu.gcms.repository;
 
 import com.nandu.gcms.entity.CylinderReturn;
@@ -11,9 +12,18 @@ public interface CylinderReturnRepository
 
     List<CylinderReturn> findByBookingId(Long bookingId);
 
-    boolean existsByBookingIdAndCylinderId(Long bookingId, Long cylinderId);
+    List<CylinderReturn> findByRequestedByIdOrderByReturnedAtDesc(
+            Long requestedById);
+
+    boolean existsByBookingIdAndCylinderId(
+            Long bookingId, Long cylinderId);
+
+    boolean existsByCylinderIdAndStatus(
+            Long cylinderId, ReturnStatus status);
 
     long countByStatus(ReturnStatus status);
 
-    long countByStatusAndBookingActiveTrue(ReturnStatus status);
+    // Use this instead of the old BookingActive-based count
+    // where optional bookings must also be included.
+    long countByStatusAndCylinderActiveTrue(ReturnStatus status);
 }

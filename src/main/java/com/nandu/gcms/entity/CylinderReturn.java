@@ -1,3 +1,4 @@
+
 package com.nandu.gcms.entity;
 
 import com.nandu.gcms.enums.ReturnStatus;
@@ -13,11 +14,23 @@ public class CylinderReturn {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Booking is optional for customer-based returns.
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "booking_id", nullable = false)
+    @JoinColumn(name = "booking_id", nullable = true)
     private Booking booking;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    // Customer returning the cylinder.
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "customer_id", nullable = false)
+    private Customer customer;
+
+    // Staff member who submitted the return request.
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "requested_by_id", nullable = false)
+    private User requestedBy;
+
+    // Cylinder being returned.
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "cylinder_id", nullable = false)
     private Cylinder cylinder;
 
@@ -31,6 +44,9 @@ public class CylinderReturn {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
+    public CylinderReturn() {
+    }
+
     @PrePersist
     protected void onCreate() {
         LocalDateTime now = LocalDateTime.now();
@@ -43,9 +59,6 @@ public class CylinderReturn {
         updatedAt = LocalDateTime.now();
     }
 
-    public CylinderReturn() {
-    }
-
     public Long getId() {
         return id;
     }
@@ -56,6 +69,22 @@ public class CylinderReturn {
 
     public void setBooking(Booking booking) {
         this.booking = booking;
+    }
+
+    public Customer getCustomer() {
+        return customer;
+    }
+
+    public void setCustomer(Customer customer) {
+        this.customer = customer;
+    }
+
+    public User getRequestedBy() {
+        return requestedBy;
+    }
+
+    public void setRequestedBy(User requestedBy) {
+        this.requestedBy = requestedBy;
     }
 
     public Cylinder getCylinder() {

@@ -13,6 +13,10 @@ public interface RefillService {
 
     RefillResponse getRefillById(Long refillId);
 
+    RefillResponse approveRefill(Long refillId);
+
+    RefillResponse rejectRefill(Long refillId);
+
     RefillResponse markLoadedForRefill(Long refillId);
 
     RefillResponse completeRefill(Long refillId);

@@ -60,7 +60,14 @@ public class SecurityConfig {
 
                         // =========================
                         // CUSTOMER
+                        // STAFF can read customers for return requests.
+                        // Only ADMIN can create/update/delete customers.
                         // =========================
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/customers/**")
+                        .hasAnyRole("ADMIN", "STAFF")
+
                         .requestMatchers(
                                 "/api/customers/**")
                         .hasRole("ADMIN")
@@ -137,13 +144,18 @@ public class SecurityConfig {
 
                         .requestMatchers(
                                 HttpMethod.POST,
+                                "/api/cylinder-returns")
+                        .hasRole("STAFF")
+
+                        .requestMatchers(
+                                HttpMethod.POST,
                                 "/api/cylinder-returns/booking/*")
                         .hasRole("STAFF")
 
-
-                        // ADMIN + STAFF can view returns
+                        // STAFF can view own requests; ADMIN can view all.
                         .requestMatchers(
                                 HttpMethod.GET,
+                                "/api/cylinder-returns",
                                 "/api/cylinder-returns/booking/*")
                         .hasAnyRole("ADMIN", "STAFF")
 
@@ -170,7 +182,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/refills")
-                        .hasRole("ADMIN")
+                        .hasAnyRole("ADMIN", "STAFF")
 
 
                         // =========================
